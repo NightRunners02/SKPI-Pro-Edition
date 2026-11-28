@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "env": {
+    "SUPABASE_URL": "https://foukbcpnmeimocoouxhg.supabase.co",
+    "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZvdWtiY3BubWVpbW9jb291eGhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjE2ODgsImV4cCI6MjExMTQzNzY4OH0.tjO6AJz-nEceBK6JsjWDQCCAh2zEEFBvyqCKPZ_6apc"
+  },
   "rewrites": [
     {
       "source": "/((?!api(?:/|$)|assets/|src/|favicon\\.svg).*)",
