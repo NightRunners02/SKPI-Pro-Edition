@@ -9,6 +9,7 @@ export default function handler(req: Request, res: Response) {
     if (!cachedApp) {
       cachedApp = createApiApp();
     }
+    // Ensure req.url always has /api prefix for Express router matching
     if (req.url && !req.url.startsWith('/api')) {
       req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
     }

@@ -7,13 +7,17 @@
     "SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZvdWtiY3BubWVpbW9jb291eGhnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NjE2ODgsImV4cCI6MjExMTQzNzY4OH0.tjO6AJz-nEceBK6JsjWDQCCAh2zEEFBvyqCKPZ_6apc"
   },
   "functions": {
-    "api/[...path].ts": {
+    "api/index.ts": {
       "maxDuration": 30
     }
   },
   "rewrites": [
     {
-      "source": "/((?!api(?:/|$)|assets/|src/|favicon\\.svg).*)",
+      "source": "/api/(.*)",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/((?!assets/|src/|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ]
