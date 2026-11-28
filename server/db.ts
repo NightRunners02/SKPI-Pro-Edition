@@ -1,8 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type {
   ActivityLevel,
   ActivityStatus,
@@ -44,21 +45,38 @@ class SkpiRepository {
   private sqlite: DatabaseSync | null = null;
   private storageBucket = 'skpi-documents';
   private supabaseSeeded = false;
+  private configError: string | null = null;
 
   constructor() {
-    const rawUrl = process.env.SUPABASE_URL?.trim();
+    const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
     const supabaseUrl = rawUrl ? rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '') : '';
-    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY?.trim();
+    const supabaseAnonKey = (
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_KEY
+    )?.trim();
 
     if (supabaseUrl && supabaseAnonKey) {
       this.supabase = createClient(supabaseUrl, supabaseAnonKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
+    } else if (process.env.VERCEL) {
+      this.configError =
+        'Variabel lingkungan SUPABASE_URL dan SUPABASE_ANON_KEY belum dikonfigurasi pada Vercel. Tambahkan keduanya di Project Settings > Environment Variables lalu lakukan Redeploy.';
     } else {
       ensureUploadRoot();
-      this.sqlite = new DatabaseSync(SQLITE_PATH);
+      const require = createRequire(import.meta.url);
+      const { DatabaseSync: SqliteDatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
+      this.sqlite = new SqliteDatabaseSync(SQLITE_PATH);
       this.initSqliteSchema();
       this.seedInitialCatalogIfEmpty();
+    }
+  }
+
+  private assertReady(): void {
+    if (this.configError) {
+      throw new Error(this.configError);
     }
   }
 
@@ -366,6 +384,7 @@ class SkpiRepository {
   }
 
   async getBootstrapStatus(): Promise<SystemBootstrapStatus> {
+    this.assertReady();
     if (this.supabase) {
       await this.ensureSupabaseCatalogSeeded();
       const [adminsRes, settingsRes] = await Promise.all([
@@ -1090,8 +1109,10 @@ class SkpiRepository {
         .select('id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active)')
         .order('nim', { ascending: true });
       if (search?.trim()) {
-        const s = search.trim();
-        query = query.or(`nim.ilike.%${s}%,full_name.ilike.%${s}%,study_program.ilike.%${s}%`);
+        const s = search.trim().replace(/[,()]/g, '');
+        if (s) {
+          query = query.or(`nim.ilike.%${s}%,full_name.ilike.%${s}%,study_program.ilike.%${s}%`);
+        }
       }
       const { data, error } = await query;
       if (error) throw new Error(error.message);

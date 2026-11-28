@@ -102,7 +102,7 @@ export default function App() {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
-        if (!res.ok || !res.body) return;
+        if (!res.ok || res.status === 204 || !res.body) return;
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();

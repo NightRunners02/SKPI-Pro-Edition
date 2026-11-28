@@ -3,6 +3,25 @@ import crypto from 'node:crypto';
 const EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSessionSecret(): string {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+
+  const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim();
+  const supabaseAnonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_KEY
+  )?.trim();
+
+  if (rawUrl && supabaseAnonKey) {
+    const normalizedUrl = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    return crypto
+      .createHmac('sha256', supabaseAnonKey)
+      .update(`skpi-umm-session-v1:${normalizedUrl}`)
+      .digest('hex');
+  }
+
   return EPHEMERAL_SESSION_SECRET;
 }
 
