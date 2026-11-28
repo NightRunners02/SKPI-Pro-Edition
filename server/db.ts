@@ -18,8 +18,8 @@ import type {
   SkpiVerification,
   StudentRecord,
   SystemBootstrapStatus,
-} from '../src/types/skpi.ts';
-import { hashSecret, verifySecret } from './crypto.ts';
+} from '../src/types/skpi';
+import { hashSecret, verifySecret } from './crypto';
 
 const UPLOAD_ROOT = path.resolve(process.cwd(), 'uploads', 'skpi-documents');
 const SQLITE_PATH = path.resolve(process.cwd(), 'skpi_umm.db');

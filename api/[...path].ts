@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import type { Request, Response } from 'express';
-import { createApiApp } from '../server/app.ts';
+import { createApiApp } from '../server/app';
 
 const app = createApiApp();
 
