@@ -1065,12 +1065,12 @@ class SkpiRepository {
     if (this.supabase) {
       const { data } = await this.supabase
         .from('students')
-        .select('id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active)')
+        .select('id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active, avatar_url)')
         .eq('profile_id', profileId)
         .maybeSingle();
       if (!data) return null;
       const statsMap = await this.getStudentStatsMap([data.id]);
-      const prof = (data as unknown as { profiles?: { email?: string | null; is_active?: boolean } }).profiles;
+      const prof = (data as unknown as { profiles?: { email?: string | null; is_active?: boolean; avatar_url?: string | null } }).profiles;
       return {
         id: data.id,
         profile_id: data.profile_id,
@@ -1083,6 +1083,7 @@ class SkpiRepository {
         recovery_requested_at: data.recovery_requested_at,
         recovery_note: data.recovery_note,
         email: prof?.email ?? null,
+        avatar_url: prof?.avatar_url ?? null,
         is_active: prof?.is_active ?? true,
         stats: statsMap.get(data.id) ?? { total: 0, approved: 0, pending: 0, rejected_or_revision: 0 },
       };
@@ -1092,7 +1093,7 @@ class SkpiRepository {
     const row = db
       .prepare(`
         SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-               s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+               s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
         FROM students s
         JOIN profiles p ON p.id = s.profile_id
         WHERE s.profile_id = ?
@@ -1115,7 +1116,7 @@ class SkpiRepository {
     if (this.supabase) {
       let query = this.supabase
         .from('students')
-        .select('id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active)')
+        .select('id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active, avatar_url)')
         .order('nim', { ascending: true });
       if (search?.trim()) {
         const s = search.trim().replace(/[,()]/g, '');
@@ -1126,7 +1127,7 @@ class SkpiRepository {
       const { data, error } = await query;
       if (error) throw new Error(error.message);
       return (data || []).map((row) => {
-        const prof = (row as unknown as { profiles?: { email?: string | null; is_active?: boolean } }).profiles;
+        const prof = (row as unknown as { profiles?: { email?: string | null; is_active?: boolean; avatar_url?: string | null } }).profiles;
         return {
           id: row.id,
           profile_id: row.profile_id,
@@ -1139,6 +1140,7 @@ class SkpiRepository {
           recovery_requested_at: row.recovery_requested_at,
           recovery_note: row.recovery_note,
           email: prof?.email ?? null,
+          avatar_url: prof?.avatar_url ?? null,
           is_active: prof?.is_active ?? true,
           stats: statsMap.get(row.id) ?? { total: 0, approved: 0, pending: 0, rejected_or_revision: 0 },
         };
@@ -1150,7 +1152,7 @@ class SkpiRepository {
       ? (db
           .prepare(`
             SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
             FROM students s
             JOIN profiles p ON p.id = s.profile_id
             WHERE s.nim LIKE ? OR s.full_name LIKE ? OR s.study_program LIKE ? OR s.faculty LIKE ?
@@ -1163,7 +1165,7 @@ class SkpiRepository {
       : (db
           .prepare(`
             SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
             FROM students s
             JOIN profiles p ON p.id = s.profile_id
             ORDER BY s.nim ASC

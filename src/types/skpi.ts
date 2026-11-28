@@ -30,6 +30,7 @@ export interface StudentRecord {
   recovery_requested_at: string | null;
   recovery_note: string | null;
   email?: string | null;
+  avatar_url?: string | null;
   is_active?: boolean;
   stats?: {
     total: number;

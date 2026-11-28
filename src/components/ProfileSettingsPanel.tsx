@@ -1,19 +1,24 @@
 import {
+  Building2,
+  Calendar,
   Camera,
   CheckCircle2,
   Edit3,
   Eye,
   EyeOff,
+  GraduationCap,
   KeyRound,
   Loader2,
+  Lock,
   Mail,
   Phone,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   User,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { api, formatDateId } from '../lib/api';
+import { api } from '../lib/api';
 import type { AuthUser } from '../types/skpi';
 
 interface ProfileSettingsPanelProps {
@@ -27,7 +32,9 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
   const fullNameInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const [isEditingProfile, setIsEditingProfile] = useState(true);
+  // Preview mode by default (false = preview only, true = editing allowed)
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [isEditingSecret, setIsEditingSecret] = useState(false);
 
   // Live-editable profile fields
   const [fullName, setFullName] = useState(user.fullName);
@@ -87,11 +94,16 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
     setUnitName(user.admin?.unit_name || '');
   }
 
-  function handleOpenEditFocus() {
+  function handleOpenEdit() {
     setIsEditingProfile(true);
     window.setTimeout(() => {
       fullNameInputRef.current?.focus();
-    }, 30);
+    }, 50);
+  }
+
+  function handleCancelEdit() {
+    handleResetDraft();
+    setIsEditingProfile(false);
   }
 
   async function handleAvatarChange(e: ChangeEvent<HTMLInputElement>) {
@@ -158,6 +170,7 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
 
       const res = await api.updateProfile(payload);
       onProfileUpdated(res.user);
+      setIsEditingProfile(false);
       onNotify('success', 'Profil Anda berhasil diperbarui.');
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Gagal memperbarui profil.');
@@ -189,6 +202,7 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
       setCurrentSecret('');
       setNewSecret('');
       setConfirmSecret('');
+      setIsEditingSecret(false);
       onNotify('success', res.message);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : `Gagal memperbarui ${label.toLowerCase()}.`);
@@ -197,46 +211,37 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
     }
   }
 
-  const liveFullName = fullName.trim() || user.fullName;
-  const liveEmail = email.trim();
-  const livePhone = phone.trim();
-  const liveBio = bio.trim();
-  const liveFaculty = faculty.trim() || user.student?.faculty || '-';
-  const liveStudyProgram = studyProgram.trim() || user.student?.study_program || '-';
-  const liveCohortYear = cohortYear.trim() || String(user.student?.cohort_year || '-');
-  const liveUnitName = unitName.trim() || user.admin?.unit_name || 'Biro Kemahasiswaan UMM';
+  const liveFullName = isEditingProfile ? (fullName.trim() || user.fullName) : user.fullName;
+  const liveEmail = isEditingProfile ? email.trim() : (user.email || '');
+  const livePhone = isEditingProfile ? phone.trim() : (user.phone || '');
+  const liveBio = isEditingProfile ? bio.trim() : (user.bio || '');
+  const liveFaculty = isEditingProfile ? (faculty.trim() || user.student?.faculty || '-') : (user.student?.faculty || '-');
+  const liveStudyProgram = isEditingProfile ? (studyProgram.trim() || user.student?.study_program || '-') : (user.student?.study_program || '-');
+  const liveCohortYear = isEditingProfile ? (cohortYear.trim() || String(user.student?.cohort_year || '-')) : String(user.student?.cohort_year || '-');
+  const liveUnitName = isEditingProfile ? (unitName.trim() || user.admin?.unit_name || 'Biro Kemahasiswaan UMM') : (user.admin?.unit_name || 'Biro Kemahasiswaan UMM');
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Profil & Pengaturan Akun</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
-            <span>{isStudent ? 'Akun Mahasiswa' : 'Akun Administrator SKPI'}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-medium">{user.identifier}</span>
-            <span aria-hidden="true">·</span>
-            <span className={hasUnsavedChanges ? 'text-amber-700 dark:text-amber-400 font-medium' : 'text-emerald-700 dark:text-emerald-400'}>
-              {hasUnsavedChanges
-                ? 'Pratinjau langsung (belum disimpan)'
-                : user.updatedAt
-                  ? `Sinkronisasi realtime aktif · Diperbarui ${formatDateId(user.updatedAt)}`
-                  : 'Sinkronisasi realtime aktif'}
-            </span>
-          </div>
+      {/* Header Panel */}
+      <div>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Profil & Pengaturan Akun</h1>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+          <span>{isStudent ? 'Akun Mahasiswa' : 'Akun Administrator SKPI'}</span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-medium">{user.identifier}</span>
+          <span aria-hidden="true">·</span>
+          <span className={isEditingProfile ? 'text-amber-700 dark:text-amber-400 font-medium' : 'text-emerald-700 dark:text-emerald-400'}>
+            {isEditingProfile
+              ? hasUnsavedChanges
+                ? 'Mode Edit Aktif (Ada perubahan belum disimpan)'
+                : 'Mode Edit Aktif'
+              : 'Mode Pratinjau (Read-only)'}
+          </span>
         </div>
-        <button
-          type="button"
-          onClick={handleOpenEditFocus}
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors self-start sm:self-auto whitespace-nowrap"
-        >
-          <Edit3 className="w-3.5 h-3.5" />
-          <span>Edit Profil</span>
-        </button>
       </div>
 
-      {/* Kartu Profil Live Realtime */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
+      {/* Kartu Profil Banner */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 transition-all">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-5">
           <div className="flex flex-col sm:flex-row items-start gap-4 min-w-0">
             {/* Avatar / Foto Profil */}
@@ -252,30 +257,36 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
                   <User className="w-7 h-7" />
                 </div>
               )}
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                disabled={savingAvatar}
-                title="Unggah foto profil (PNG/JPG/WEBP, maks. 2 MB)"
-                aria-label="Unggah foto profil"
-                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-400 flex items-center justify-center shadow-xs transition-colors"
-              >
-                {savingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-              </button>
+
+              {/* Upload button only interactive in edit mode */}
+              {isEditingProfile && (
+                <>
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleAvatarChange}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    disabled={savingAvatar}
+                    title="Unggah foto profil baru (PNG/JPG/WEBP, maks. 2 MB)"
+                    aria-label="Unggah foto profil"
+                    className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-blue-400 flex items-center justify-center shadow-xs transition-colors"
+                  >
+                    {savingAvatar ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Identitas Realtime */}
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 break-words">{liveFullName}</h2>
-                {user.avatarUrl && (
+                {isEditingProfile && user.avatarUrl && (
                   <button
                     type="button"
                     onClick={handleRemoveAvatar}
@@ -336,29 +347,142 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
         </div>
       </section>
 
+      {/* Main Grid: Profile Info & Security Settings */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Form 1: Edit Profil */}
-        <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
+        {/* Kolom Kiri: Profil (Preview vs Form Edit) */}
+        <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 transition-all">
           <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
-              <Edit3 className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+              {isEditingProfile ? (
+                <Edit3 className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+              ) : (
+                <User className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+              )}
               <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Edit Profil</h2>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  {isEditingProfile ? 'Formulir Edit Profil' : 'Informasi Data Profil'}
+                </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Setiap perubahan langsung terlihat pada pratinjau kartu profil di atas dan tersinkron otomatis saat disimpan.
+                  {isEditingProfile
+                    ? 'Ubah informasi profil Anda di bawah ini lalu klik Simpan Perubahan.'
+                    : 'Data akun saat ini (hanya pratinjau). Tekan tombol Edit Profil untuk mengubah.'}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsEditingProfile((v) => !v)}
-              className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap"
-            >
-              {isEditingProfile ? 'Sembunyikan' : 'Tampilkan Form'}
-            </button>
+
+            {!isEditingProfile ? (
+              <button
+                type="button"
+                onClick={handleOpenEdit}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800/80 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Profil</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleCancelEdit}
+                className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap"
+              >
+                Tutup / Batal
+              </button>
+            )}
           </div>
 
-          {isEditingProfile && (
+          {/* JIKA TIDAK DITEKAN EDIT PROFIL -> HANYA PREVIEW (TIDAK BISA DITEKAN/EDIT) */}
+          {!isEditingProfile ? (
+            <div className="mt-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {isStudent ? 'NIM (Nomor Induk Mahasiswa)' : 'NIDN / NIP'}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold font-mono text-slate-900 dark:text-slate-100">
+                    {user.identifier}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Nama Lengkap</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {user.fullName}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Alamat Email</p>
+                  <p className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="truncate">
+                      {user.email || <span className="text-slate-400 dark:text-slate-500 italic">Belum diisi</span>}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">No. Telepon / WhatsApp</p>
+                  <p className="mt-1 text-sm font-medium font-mono text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>
+                      {user.phone || <span className="text-slate-400 dark:text-slate-500 font-sans italic">Belum diisi</span>}
+                    </span>
+                  </p>
+                </div>
+
+                {isStudent ? (
+                  <>
+                    <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Fakultas</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{user.student?.faculty || '-'}</span>
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Program Studi</p>
+                      <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{user.student?.study_program || '-'}</span>
+                      </p>
+                    </div>
+
+                    <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 sm:col-span-2">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Tahun Angkatan</p>
+                      <p className="mt-1 text-sm font-semibold font-mono text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>{user.student?.cohort_year || '-'}</span>
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 sm:col-span-2">
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Unit Kerja / Verifikator</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{user.admin?.unit_name || 'Biro Kemahasiswaan UMM'}</span>
+                    </p>
+                  </div>
+                )}
+
+                <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 sm:col-span-2">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Bio / Keterangan Singkat</p>
+                  <p className="mt-1 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                    {user.bio || <span className="text-slate-400 dark:text-slate-500 italic">Belum ada keterangan bio yang ditambahkan.</span>}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center text-xs text-slate-500 dark:text-slate-400">
+                <span className="flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  Mode Pratinjau Terkunci (Hanya Lihat)
+                </span>
+              </div>
+            </div>
+          ) : (
+            /* JIKA DITEKAN EDIT PROFIL -> BARU BISA EDIT */
             <form onSubmit={handleSaveProfile} className="mt-5 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
@@ -480,20 +604,18 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
               </div>
 
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
-                {hasUnsavedChanges && (
-                  <button
-                    type="button"
-                    onClick={handleResetDraft}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Batalkan</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Batal</span>
+                </button>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shadow-xs"
                 >
                   {savingProfile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                   <span>Simpan Perubahan Profil</span>
@@ -503,108 +625,185 @@ export function ProfileSettingsPanel({ user, onProfileUpdated, onNotify }: Profi
           )}
         </section>
 
-        {/* Form 2: Ubah PIC / Password */}
-        <section className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
-          <div className="flex items-center gap-2.5 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <KeyRound className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
-            <div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                {isStudent ? 'Ubah PIC Login' : 'Ubah Password Login'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {isStudent
-                  ? 'Perbarui Personal Identification Code akun mahasiswa Anda.'
-                  : 'Perbarui password akun administrator secara berkala.'}
-              </p>
+        {/* Kolom Kanan: Keamanan (Ubah PIC / Password) */}
+        <section className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 transition-all">
+          <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <KeyRound className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+              <div>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  {isStudent ? 'Keamanan Akun & PIC' : 'Keamanan Akun & Password'}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {isStudent ? 'Kelola kode autentikasi PIC mahasiswa.' : 'Kelola password akun administrator.'}
+                </p>
+              </div>
             </div>
+
+            {!isEditingSecret ? (
+              <button
+                type="button"
+                onClick={() => setIsEditingSecret(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800/80 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>{isStudent ? 'Ubah PIC' : 'Ubah Password'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentSecret('');
+                  setNewSecret('');
+                  setConfirmSecret('');
+                  setIsEditingSecret(false);
+                }}
+                className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap"
+              >
+                Tutup
+              </button>
+            )}
           </div>
 
-          <form onSubmit={handleChangeSecret} className="mt-5 space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
-                {isStudent ? 'PIC Saat Ini' : 'Password Saat Ini'}
-              </label>
-              <div className="relative">
-                <input
-                  type={showCurrent ? 'text' : 'password'}
-                  value={currentSecret}
-                  onChange={(e) => setCurrentSecret(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowCurrent((v) => !v)}
-                  aria-label={showCurrent ? 'Sembunyikan kode saat ini' : 'Tampilkan kode saat ini'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                >
-                  {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+          {!isEditingSecret ? (
+            /* PREVIEW KEAMANAN AKUN (TIDAK BISA DITEKAN INPUT) */
+            <div className="mt-5 space-y-4">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Kredensial Terproteksi Aman</span>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {isStudent
+                    ? 'PIC digunakan untuk masuk ke portal SKPI bersama NIM Anda. Selalu rahasiakan PIC Anda.'
+                    : 'Password digunakan untuk autentikasi verifikator SKPI. Disarankan mengganti password secara berkala.'}
+                </p>
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800/70 grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Tipe Kode:</span>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">
+                      {isStudent ? 'PIC Mahasiswa' : 'Password Admin'}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 dark:text-slate-400">Enkripsi:</span>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">
+                      scrypt (Salted Hash)
+                    </p>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
-                {isStudent ? 'PIC Baru (minimal 4 karakter)' : 'Password Baru (minimal 8 karakter)'}
-              </label>
-              <div className="relative">
-                <input
-                  type={showNew ? 'text' : 'password'}
-                  value={newSecret}
-                  onChange={(e) => setNewSecret(e.target.value)}
-                  required
-                  minLength={isStudent ? 4 : 8}
-                  autoComplete="new-password"
-                  className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNew((v) => !v)}
-                  aria-label={showNew ? 'Sembunyikan kode baru' : 'Tampilkan kode baru'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                >
-                  {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
-                {isStudent ? 'Konfirmasi PIC Baru' : 'Konfirmasi Password Baru'}
-              </label>
-              <div className="relative">
-                <input
-                  type={showConfirm ? 'text' : 'password'}
-                  value={confirmSecret}
-                  onChange={(e) => setConfirmSecret(e.target.value)}
-                  required
-                  minLength={isStudent ? 4 : 8}
-                  autoComplete="new-password"
-                  className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirm((v) => !v)}
-                  aria-label={showConfirm ? 'Sembunyikan konfirmasi' : 'Tampilkan konfirmasi'}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                >
-                  {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
               <button
-                type="submit"
-                disabled={savingSecret}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap"
+                type="button"
+                onClick={() => setIsEditingSecret(true)}
+                className="w-full py-2.5 px-4 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2"
               >
-                {savingSecret && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isStudent ? 'Perbarui PIC' : 'Perbarui Password'}</span>
+                <KeyRound className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                <span>{isStudent ? 'Buka Form Ubah PIC' : 'Buka Form Ubah Password'}</span>
               </button>
             </div>
-          </form>
+          ) : (
+            /* FORM UBAH PIC / PASSWORD AKTIF */
+            <form onSubmit={handleChangeSecret} className="mt-5 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
+                  {isStudent ? 'PIC Saat Ini' : 'Password Saat Ini'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showCurrent ? 'text' : 'password'}
+                    value={currentSecret}
+                    onChange={(e) => setCurrentSecret(e.target.value)}
+                    required
+                    autoComplete="current-password"
+                    className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrent((v) => !v)}
+                    aria-label={showCurrent ? 'Sembunyikan kode saat ini' : 'Tampilkan kode saat ini'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
+                  {isStudent ? 'PIC Baru (minimal 4 karakter)' : 'Password Baru (minimal 8 karakter)'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNew ? 'text' : 'password'}
+                    value={newSecret}
+                    onChange={(e) => setNewSecret(e.target.value)}
+                    required
+                    minLength={isStudent ? 4 : 8}
+                    autoComplete="new-password"
+                    className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNew((v) => !v)}
+                    aria-label={showNew ? 'Sembunyikan kode baru' : 'Tampilkan kode baru'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1.5">
+                  {isStudent ? 'Konfirmasi PIC Baru' : 'Konfirmasi Password Baru'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showConfirm ? 'text' : 'password'}
+                    value={confirmSecret}
+                    onChange={(e) => setConfirmSecret(e.target.value)}
+                    required
+                    minLength={isStudent ? 4 : 8}
+                    autoComplete="new-password"
+                    className="w-full px-3.5 py-2 pr-10 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirm((v) => !v)}
+                    aria-label={showConfirm ? 'Sembunyikan konfirmasi' : 'Tampilkan konfirmasi'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentSecret('');
+                    setNewSecret('');
+                    setConfirmSecret('');
+                    setIsEditingSecret(false);
+                  }}
+                  className="px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSecret}
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shadow-xs"
+                >
+                  {savingSecret && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isStudent ? 'Perbarui PIC' : 'Perbarui Password'}</span>
+                </button>
+              </div>
+            </form>
+          )}
         </section>
       </div>
     </div>

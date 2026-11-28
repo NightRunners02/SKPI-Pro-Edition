@@ -454,16 +454,6 @@ export function StudentDashboard({
               )}
             </button>
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-            {menu !== 'tambah' && (
-              <button
-                type="button"
-                onClick={startCreateNew}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-                <span>Ajukan Aktivitas</span>
-              </button>
-            )}
           </div>
         </header>
 
