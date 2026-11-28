@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SKPI UMM — Sistem Informasi Surat Keterangan Pendamping Ijazah</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="description" content="Sistem Informasi Surat Keterangan Pendamping Ijazah (SKPI) Universitas Muhammadiyah Malang untuk pengelolaan aktivitas, prestasi, sertifikat, dan verifikasi poin mahasiswa." />
+    <meta property="og:title" content="SKPI UMM — Sistem Informasi Surat Keterangan Pendamping Ijazah" />
+    <meta property="og:description" content="Portal pengajuan kegiatan, verifikasi dokumen sertifikat, dan rekap poin SKPI mahasiswa dan admin." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('skpi_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

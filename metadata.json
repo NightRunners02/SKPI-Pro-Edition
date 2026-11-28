@@ -1,0 +1,6 @@
+{
+  "name": "SKPI UMM - Sistem Informasi Surat Keterangan Pendamping Ijazah",
+  "description": "Sistem Informasi Surat Keterangan Pendamping Ijazah (SKPI) Universitas Muhammadiyah Malang untuk pengelolaan aktivitas, prestasi, sertifikat, verifikasi, dan rekap poin mahasiswa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
