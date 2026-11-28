@@ -1,14 +1,14 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import type { ActivityLevel, AuthUser } from '../src/types/skpi';
+import type { ActivityLevel, AuthUser } from '../src/types/skpi.js';
 import {
   checkRateLimit,
   clearAuthFailures,
   recordAuthFailure,
   signSessionToken,
   verifySessionToken,
-} from './crypto';
-import { skpiRepo } from './db';
+} from './crypto.js';
+import { skpiRepo } from './db.js';
 
 export interface AuthenticatedRequest extends Request {
   auth?: AuthUser;

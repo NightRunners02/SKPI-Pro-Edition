@@ -18,8 +18,8 @@ import type {
   SkpiVerification,
   StudentRecord,
   SystemBootstrapStatus,
-} from '../src/types/skpi';
-import { hashSecret, verifySecret } from './crypto';
+} from '../src/types/skpi.js';
+import { hashSecret, verifySecret } from './crypto.js';
 
 const UPLOAD_ROOT = path.resolve(process.cwd(), 'uploads', 'skpi-documents');
 const SQLITE_PATH = path.resolve(process.cwd(), 'skpi_umm.db');
@@ -57,20 +57,25 @@ class SkpiRepository {
       process.env.SUPABASE_KEY
     )?.trim();
 
-    if (supabaseUrl && supabaseAnonKey) {
-      this.supabase = createClient(supabaseUrl, supabaseAnonKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-    } else if (process.env.VERCEL) {
-      this.configError =
-        'Variabel lingkungan SUPABASE_URL dan SUPABASE_ANON_KEY belum dikonfigurasi pada Vercel. Tambahkan keduanya di Project Settings > Environment Variables lalu lakukan Redeploy.';
-    } else {
-      ensureUploadRoot();
-      const require = createRequire(import.meta.url);
-      const { DatabaseSync: SqliteDatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
-      this.sqlite = new SqliteDatabaseSync(SQLITE_PATH);
-      this.initSqliteSchema();
-      this.seedInitialCatalogIfEmpty();
+    try {
+      if (supabaseUrl && supabaseAnonKey) {
+        this.supabase = createClient(supabaseUrl, supabaseAnonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+      } else if (process.env.VERCEL) {
+        this.configError =
+          'Variabel lingkungan SUPABASE_URL dan SUPABASE_ANON_KEY belum dikonfigurasi pada Vercel. Tambahkan keduanya di Project Settings > Environment Variables lalu lakukan Redeploy.';
+      } else {
+        ensureUploadRoot();
+        const require = createRequire(import.meta.url);
+        const sqliteModuleName = ['node', 'sqlite'].join(':');
+        const { DatabaseSync: SqliteDatabaseSync } = require(sqliteModuleName) as typeof import('node:sqlite');
+        this.sqlite = new SqliteDatabaseSync(SQLITE_PATH);
+        this.initSqliteSchema();
+        this.seedInitialCatalogIfEmpty();
+      }
+    } catch (err) {
+      this.configError = err instanceof Error ? err.message : 'Gagal menginisialisasi koneksi database.';
     }
   }
 
@@ -482,6 +487,7 @@ class SkpiRepository {
   // ==================== AUTHENTICATION ====================
 
   async authenticateStudent(nim: string, pic: string): Promise<AuthUser | null> {
+    this.assertReady();
     if (this.supabase) {
       const { data: student } = await this.supabase
         .from('students')
@@ -512,6 +518,7 @@ class SkpiRepository {
   }
 
   async authenticateAdmin(nidnNip: string, password: string): Promise<AuthUser | null> {
+    this.assertReady();
     if (this.supabase) {
       const { data: admin } = await this.supabase
         .from('admins')
@@ -544,6 +551,7 @@ class SkpiRepository {
   }
 
   async getAuthUserByProfileId(profileId: string): Promise<AuthUser | null> {
+    this.assertReady();
     if (this.supabase) {
       const { data: profile } = await this.supabase
         .from('profiles')
@@ -663,6 +671,7 @@ class SkpiRepository {
   }
 
   async requestStudentPicRecovery(nim: string, note: string): Promise<{ found: boolean }> {
+    this.assertReady();
     const now = new Date().toISOString();
     if (this.supabase) {
       const { data: student } = await this.supabase.from('students').select('id').eq('nim', nim).maybeSingle();
@@ -1241,6 +1250,7 @@ class SkpiRepository {
     email?: string;
     pic: string;
   }): Promise<AuthUser> {
+    this.assertReady();
     const cleanNim = input.nim.trim();
     const cleanEmail = input.email?.trim() || null;
     const now = new Date().toISOString();

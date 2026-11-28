@@ -2,8 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
-import { createApiApp, notifyProfileSubscribers } from './server/app';
-import { skpiRepo } from './server/db';
+import { createApiApp, notifyProfileSubscribers } from './server/app.js';
+import { skpiRepo } from './server/db.js';
 
 async function startServer() {
   const app = createApiApp();

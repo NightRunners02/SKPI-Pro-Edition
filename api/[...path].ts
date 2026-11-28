@@ -1,12 +1,20 @@
 import 'dotenv/config';
 import type { Request, Response } from 'express';
-import { createApiApp } from '../server/app';
+import { createApiApp } from '../server/app.js';
 
-const app = createApiApp();
+let cachedApp: ReturnType<typeof createApiApp> | null = null;
 
 export default function handler(req: Request, res: Response) {
-  if (req.url && !req.url.startsWith('/api')) {
-    req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+  try {
+    if (!cachedApp) {
+      cachedApp = createApiApp();
+    }
+    if (req.url && !req.url.startsWith('/api')) {
+      req.url = req.url.startsWith('/') ? `/api${req.url}` : `/api/${req.url}`;
+    }
+    return cachedApp(req, res);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal memuat layanan API SKPI.';
+    res.status(500).json({ error: message });
   }
-  return app(req, res);
 }
