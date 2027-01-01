@@ -1,0 +1,1 @@
+export { DataAktivitasSection } from './DataAktivitasSection';

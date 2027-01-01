@@ -1,0 +1,1 @@
+export { ProfilSayaSection } from './ProfilSayaSection';

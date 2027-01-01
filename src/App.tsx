@@ -152,6 +152,9 @@ export default function App() {
   function handleLogout() {
     setAuthToken(null);
     setUser(null);
+    if (window.location.pathname !== '/') {
+      window.history.replaceState(null, '', '/');
+    }
     notify('success', 'Anda telah keluar dari portal SKPI UMM.');
   }
 

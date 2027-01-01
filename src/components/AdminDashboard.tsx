@@ -2,30 +2,19 @@ import {
   BarChart3,
   CheckCircle2,
   ClipboardCheck,
-  Download,
-  Edit3,
   Eye,
   EyeOff,
-  FileSpreadsheet,
   FileText,
   FolderKanban,
-  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
-  Link2,
   Loader2,
   LogOut,
   Menu,
-  Plus,
-  RotateCcw,
-  Search,
   Settings,
   Sliders,
-  Trash2,
-  Upload,
   User,
   UserCog,
-  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -45,11 +34,35 @@ import type {
   StudentRecord,
 } from '../types/skpi';
 import { DocumentViewerModal } from './DocumentViewerModal';
-import { ProfileSettingsPanel } from './ProfileSettingsPanel';
 import { StatusLabel } from './StatusLabel';
 import { ThemeToggle, type ThemeMode } from './ThemeToggle';
+import { DataMahasiswaSection } from './admin/data-mahasiswa';
+import { KategoriAktivitasSection } from './admin/kategori-aktivitas';
+import { LaporanSkpiSection } from './admin/laporan-skpi';
+import { PengaturanPoinSection } from './admin/pengaturan-poin';
+import { PengaturanSistemSection } from './admin/pengaturan-sistem';
+import { AdminProfilSection } from './admin/profil-saya';
+import { RingkasanSection } from './admin/ringkasan';
+import { VerifikasiAktivitasSection } from './admin/verifikasi-aktivitas';
 
 type AdminMenu = 'ringkasan' | 'verifikasi' | 'mahasiswa' | 'kategori' | 'poin' | 'laporan' | 'pengaturan' | 'profil';
+
+const ADMIN_MENU_PATHS: Record<AdminMenu, string> = {
+  ringkasan: '/admin/ringkasan',
+  verifikasi: '/admin/verifikasi-aktivitas',
+  mahasiswa: '/admin/data-mahasiswa',
+  kategori: '/admin/kategori-aktivitas',
+  poin: '/admin/pengaturan-poin',
+  laporan: '/admin/laporan-skpi',
+  pengaturan: '/admin/pengaturan-sistem',
+  profil: '/admin/profil-saya',
+};
+
+function resolveAdminMenuFromPath(pathname: string): AdminMenu {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  const entry = (Object.entries(ADMIN_MENU_PATHS) as [AdminMenu, string][]).find(([, p]) => p === normalized);
+  return entry ? entry[0] : 'ringkasan';
+}
 
 interface AdminDashboardProps {
   user: AuthUser;
@@ -75,7 +88,7 @@ export function AdminDashboard({
   onNotify,
 }: AdminDashboardProps) {
   const admin = user.admin!;
-  const [menu, setMenu] = useState<AdminMenu>('ringkasan');
+  const [menu, setMenu] = useState<AdminMenu>(() => resolveAdminMenuFromPath(window.location.pathname));
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -164,6 +177,26 @@ export function AdminDashboard({
   const [faviconFilePreview, setFaviconFilePreview] = useState<string | null>(null);
   const [savingFavicon, setSavingFavicon] = useState(false);
   const [faviconPreviewFailed, setFaviconPreviewFailed] = useState(false);
+
+  const navigateMenu = useCallback((nextMenu: AdminMenu) => {
+    setMenu(nextMenu);
+    const targetPath = ADMIN_MENU_PATHS[nextMenu];
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const expectedPath = ADMIN_MENU_PATHS[resolveAdminMenuFromPath(window.location.pathname)];
+    if (window.location.pathname !== expectedPath) {
+      window.history.replaceState(null, '', expectedPath);
+    }
+    function handlePopState() {
+      setMenu(resolveAdminMenuFromPath(window.location.pathname));
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     setFaviconUrlDraft(faviconUrl || '/favicon.svg');
@@ -551,6 +584,8 @@ export function AdminDashboard({
   }
 
   // Computed lists
+  const pendingActivities = useMemo(() => activities.filter((a) => a.status === 'pending'), [activities]);
+
   const filteredVerifActivities = useMemo(() => {
     const q = verifSearch.trim().toLowerCase();
     return activities.filter((a) => {
@@ -694,7 +729,7 @@ export function AdminDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  setMenu(item.id);
+                  navigateMenu(item.id);
                   setMobileNavOpen(false);
                 }}
                 className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${
@@ -731,7 +766,7 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => {
-                setMenu('profil');
+                navigateMenu('profil');
                 setMobileNavOpen(false);
               }}
               aria-label="Lihat profil admin"
@@ -774,7 +809,7 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={() => {
-                setMenu('profil');
+                navigateMenu('profil');
                 setMobileNavOpen(false);
               }}
               aria-label="Profil saya"
@@ -805,996 +840,133 @@ export function AdminDashboard({
             <>
               {/* RINGKASAN */}
               {menu === 'ringkasan' && (
-                <div className="space-y-6">
-                  <div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">Dashboard Administrator SKPI</h1>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      {institutionName} · {admin.unit_name}
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Mahasiswa Terdaftar</p>
-                      <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">{summary.totalStudents}</p>
-                    </div>
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Aktivitas</p>
-                      <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">{summary.totalActivities}</p>
-                    </div>
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Menunggu Verifikasi</p>
-                      <p className="mt-2 text-2xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums">{summary.pendingActivities}</p>
-                    </div>
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Aktivitas Disetujui</p>
-                      <p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">{summary.approvedActivities}</p>
-                    </div>
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 col-span-2 md:col-span-1">
-                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Ditolak / Revisi</p>
-                      <p className="mt-2 text-2xl font-bold text-red-700 dark:text-red-400 font-mono tabular-nums">
-                        {summary.rejectedOrRevisionActivities}
-                      </p>
-                    </div>
-                  </div>
-
-                  {summary.recoveryRequestsCount > 0 && (
-                    <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">
-                          Terdapat {summary.recoveryRequestsCount} permintaan pemulihan PIC dari mahasiswa.
-                        </p>
-                        <p className="text-xs text-amber-800 dark:text-amber-300 mt-0.5">
-                          Buka Data Mahasiswa untuk menetapkan PIC baru bagi mahasiswa yang mengajukan lupa PIC.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStudentRecoveryOnly(true);
-                          setMenu('mahasiswa');
-                        }}
-                        className="px-3.5 py-2 text-xs font-semibold text-white bg-amber-700 hover:bg-amber-800 rounded-lg whitespace-nowrap self-start sm:self-auto"
-                      >
-                        Tinjau Permintaan PIC
-                      </button>
-                    </div>
-                  )}
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Antrean Menunggu Verifikasi</h2>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVerifStatusFilter('pending');
-                          setMenu('verifikasi');
-                        }}
-                        className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap"
-                      >
-                        Kelola Verifikasi
-                      </button>
-                    </div>
-                    {activities.filter((a) => a.status === 'pending').length === 0 ? (
-                      <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                        Tidak ada pengajuan aktivitas yang menunggu verifikasi saat ini.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                              <th className="py-3 px-4">Mahasiswa</th>
-                              <th className="py-3 px-4">Kegiatan</th>
-                              <th className="py-3 px-4">Kategori & Tingkat</th>
-                              <th className="py-3 px-4">Tanggal</th>
-                              <th className="py-3 px-4 text-right">Tindakan</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                            {activities
-                              .filter((a) => a.status === 'pending')
-                              .slice(0, 6)
-                              .map((act) => (
-                                <tr key={act.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                  <td className="py-3 px-4">
-                                    <p className="font-medium text-slate-900 dark:text-slate-100">{act.student_name}</p>
-                                    <p className="text-xs font-mono text-slate-500 dark:text-slate-400">{act.student_nim}</p>
-                                  </td>
-                                  <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">{act.title}</td>
-                                  <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                                    {act.category_name} · {LEVEL_LABELS[act.level]}
-                                  </td>
-                                  <td className="py-3 px-4 tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
-                                    {formatDateId(act.activity_date)}
-                                  </td>
-                                  <td className="py-3 px-4 text-right">
-                                    <button
-                                      type="button"
-                                      onClick={() => openVerifyModal(act)}
-                                      className="px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 rounded-lg whitespace-nowrap"
-                                    >
-                                      Periksa
-                                    </button>
-                                  </td>
-                                </tr>
-                              ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-                </div>
+                <RingkasanSection
+                  institutionName={institutionName}
+                  unitName={admin.unit_name}
+                  summary={summary}
+                  pendingActivities={pendingActivities}
+                  onGoToRecoveryRequests={() => {
+                    setStudentRecoveryOnly(true);
+                    navigateMenu('mahasiswa');
+                  }}
+                  onGoToPendingVerification={() => {
+                    setVerifStatusFilter('pending');
+                    navigateMenu('verifikasi');
+                  }}
+                  onOpenVerifyModal={openVerifyModal}
+                />
               )}
 
               {/* A. DATA MAHASISWA */}
               {menu === 'mahasiswa' && (
-                <div className="space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Data Mahasiswa</h1>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">Kelola akun mahasiswa, PIC login, dan pantau total poin SKPI.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={openNewStudentModal}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg self-start sm:self-auto whitespace-nowrap"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      Tambah Mahasiswa
-                    </button>
-                  </div>
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="relative w-full sm:w-80">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="search"
-                          value={studentSearch}
-                          onChange={(e) => setStudentSearch(e.target.value)}
-                          placeholder="Cari NIM, nama, atau prodi..."
-                          className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                      <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={studentRecoveryOnly}
-                          onChange={(e) => setStudentRecoveryOnly(e.target.checked)}
-                          className="rounded border-slate-300 dark:border-slate-700 text-blue-700 focus:ring-blue-600"
-                        />
-                        <span>Hanya permintaan reset PIC ({summary.recoveryRequestsCount})</span>
-                      </label>
-                    </div>
-
-                    {filteredStudents.length === 0 ? (
-                      <div className="p-10 text-center">
-                        <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Belum ada data mahasiswa yang cocok.</p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                          Tambahkan mahasiswa baru dengan NIM dan PIC agar mahasiswa dapat login dan mengajukan SKPI.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                              <th className="py-3 px-4">NIM</th>
-                              <th className="py-3 px-4">Nama Mahasiswa</th>
-                              <th className="py-3 px-4">Fakultas & Prodi</th>
-                              <th className="py-3 px-4">Angkatan</th>
-                              <th className="py-3 px-4 text-right">Disetujui / Total</th>
-                              <th className="py-3 px-4 text-right">Poin SKPI</th>
-                              <th className="py-3 px-4 text-right">Aksi</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                            {filteredStudents.map((s) => (
-                              <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                                <td className="py-3 px-4 font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                  {s.nim}
-                                </td>
-                                <td className="py-3 px-4">
-                                   <div className="flex items-center gap-3">
-                                     <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
-                                       {s.avatar_url ? (
-                                         <img
-                                           src={s.avatar_url}
-                                           alt={s.full_name}
-                                           className="w-full h-full object-cover"
-                                           onError={(e) => {
-                                             e.currentTarget.style.display = "none";
-                                           }}
-                                         />
-                                       ) : (
-                                         <User className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                                       )}
-                                     </div>
-                                     <div>
-                                       <p className="font-semibold text-slate-900 dark:text-slate-100">{s.full_name}</p>
-                                       {s.recovery_requested_at && (
-                                         <p className="text-xs text-amber-700 dark:text-amber-400 font-medium mt-0.5">
-                                           Minta reset PIC · {s.recovery_note}
-                                         </p>
-                                       )}
-                                       {s.is_active === false && (
-                                         <p className="text-xs text-red-700 dark:text-red-400 mt-0.5">Akun nonaktif</p>
-                                       )}
-                                     </div>
-                                   </div>
-                                 </td>
-                                <td className="py-3 px-4">
-                                  <p className="text-slate-800 dark:text-slate-200">{s.study_program}</p>
-                                  <p className="text-xs text-slate-500 dark:text-slate-400">{s.faculty}</p>
-                                </td>
-                                <td className="py-3 px-4 tabular-nums text-slate-700 dark:text-slate-300">{s.cohort_year}</td>
-                                <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                                  {s.stats?.approved ?? 0} / {s.stats?.total ?? 0}
-                                </td>
-                                <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-blue-800 dark:text-blue-400">
-                                  {s.total_points}
-                                </td>
-                                <td className="py-3 px-4">
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => openStudentDetail(s)}
-                                      title="Lihat Rekap Aktivitas"
-                                      className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md"
-                                    >
-                                      <Eye className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditStudentModal(s)}
-                                      title="Ubah Data / Reset PIC"
-                                      className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md"
-                                    >
-                                      <Edit3 className="w-4 h-4" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setDeleteStudentTarget(s)}
-                                      title="Hapus Mahasiswa"
-                                      className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-                </div>
+                <DataMahasiswaSection
+                  studentSearch={studentSearch}
+                  onStudentSearchChange={setStudentSearch}
+                  studentRecoveryOnly={studentRecoveryOnly}
+                  onStudentRecoveryOnlyChange={setStudentRecoveryOnly}
+                  recoveryRequestsCount={summary.recoveryRequestsCount}
+                  filteredStudents={filteredStudents}
+                  onOpenNewStudentModal={openNewStudentModal}
+                  onOpenStudentDetail={openStudentDetail}
+                  onOpenEditStudentModal={openEditStudentModal}
+                  onDeleteStudentTarget={setDeleteStudentTarget}
+                />
               )}
 
               {/* B. VERIFIKASI AKTIVITAS */}
               {menu === 'verifikasi' && (
-                <div className="space-y-5">
-                  <div>
-                    <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Verifikasi Aktivitas Mahasiswa</h1>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
-                      Periksa dokumen sertifikat, tentukan poin sesuai aturan universitas, dan berikan catatan verifikasi.
-                    </p>
-                  </div>
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
-                        {(
-                          [
-                            { id: 'pending', label: 'Menunggu' },
-                            { id: 'revision_required', label: 'Perlu Perbaikan' },
-                            { id: 'approved', label: 'Disetujui' },
-                            { id: 'rejected', label: 'Ditolak' },
-                            { id: 'all', label: 'Semua' },
-                          ] as const
-                        ).map((tab) => (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setVerifStatusFilter(tab.id)}
-                            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                              verifStatusFilter === tab.id
-                                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-sm'
-                                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="relative w-full lg:w-72">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="search"
-                          value={verifSearch}
-                          onChange={(e) => setVerifSearch(e.target.value)}
-                          placeholder="Cari NIM, nama, atau kegiatan..."
-                          className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
-                    </div>
-
-                    {filteredVerifActivities.length === 0 ? (
-                      <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                        Tidak ada pengajuan aktivitas pada filter ini.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                              <th className="py-3 px-4">Mahasiswa</th>
-                              <th className="py-3 px-4">Kegiatan & Penyelenggara</th>
-                              <th className="py-3 px-4">Kategori & Tingkat</th>
-                              <th className="py-3 px-4">Bukti</th>
-                              <th className="py-3 px-4">Status</th>
-                              <th className="py-3 px-4 text-right">Poin</th>
-                              <th className="py-3 px-4 text-right">Aksi</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                            {filteredVerifActivities.map((act) => {
-                              const doc = act.documents?.[0] ?? null;
-                              return (
-                                <tr key={act.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 align-top">
-                                  <td className="py-3.5 px-4">
-                                    <p className="font-semibold text-slate-900 dark:text-slate-100">{act.student_name}</p>
-                                    <p className="text-xs font-mono text-slate-500 dark:text-slate-400">{act.student_nim}</p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">{act.student_prodi}</p>
-                                  </td>
-                                  <td className="py-3.5 px-4">
-                                    <p className="font-medium text-slate-900 dark:text-slate-100">{act.title}</p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                      {act.organizer} · {formatDateId(act.activity_date)}
-                                    </p>
-                                    <p className="text-xs font-mono text-slate-500 dark:text-slate-400">{act.certificate_number}</p>
-                                  </td>
-                                  <td className="py-3.5 px-4">
-                                    <p className="text-slate-800 dark:text-slate-200">{act.category_name}</p>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                      {LEVEL_LABELS[act.level]} · {act.achievement_type}
-                                    </p>
-                                  </td>
-                                  <td className="py-3.5 px-4">
-                                    {doc ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => setViewingDoc(doc)}
-                                        className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline whitespace-nowrap"
-                                      >
-                                        <FileText className="w-3.5 h-3.5" />
-                                        Buka File
-                                      </button>
-                                    ) : (
-                                      <span className="text-xs text-slate-400 dark:text-slate-500">Tidak ada</span>
-                                    )}
-                                  </td>
-                                  <td className="py-3.5 px-4">
-                                    <StatusLabel status={act.status} />
-                                  </td>
-                                  <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                                    {act.awarded_points}
-                                  </td>
-                                  <td className="py-3.5 px-4 text-right">
-                                    <button
-                                      type="button"
-                                      onClick={() => openVerifyModal(act)}
-                                      className="px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg whitespace-nowrap"
-                                    >
-                                      Verifikasi
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-                </div>
+                <VerifikasiAktivitasSection
+                  verifStatusFilter={verifStatusFilter}
+                  onStatusFilterChange={setVerifStatusFilter}
+                  verifSearch={verifSearch}
+                  onSearchChange={setVerifSearch}
+                  filteredActivities={filteredVerifActivities}
+                  onViewDocument={setViewingDoc}
+                  onOpenVerifyModal={openVerifyModal}
+                />
               )}
 
               {/* C. KATEGORI AKTIVITAS */}
               {menu === 'kategori' && (
-                <div className="space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Kategori Aktivitas SKPI</h1>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Kelola kategori kegiatan yang tersedia pada formulir pengajuan mahasiswa.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openCategoryModal()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg self-start sm:self-auto whitespace-nowrap"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Tambah Kategori
-                    </button>
-                  </div>
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                            <th className="py-3 px-4">Urutan</th>
-                            <th className="py-3 px-4">Kode</th>
-                            <th className="py-3 px-4">Nama Kategori</th>
-                            <th className="py-3 px-4">Deskripsi</th>
-                            <th className="py-3 px-4">Status</th>
-                            <th className="py-3 px-4 text-right">Aksi</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                          {categories.map((cat) => (
-                            <tr key={cat.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                              <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-400">{cat.sort_order}</td>
-                              <td className="py-3 px-4 font-mono font-semibold text-blue-800 dark:text-blue-400">{cat.code}</td>
-                              <td className="py-3 px-4 font-semibold text-slate-900 dark:text-slate-100">{cat.name}</td>
-                              <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400 max-w-md">{cat.description}</td>
-                              <td className="py-3 px-4 text-xs font-semibold">
-                                <span className={cat.is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}>
-                                  {cat.is_active ? 'Aktif' : 'Nonaktif'}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openCategoryModal(cat)}
-                                    title="Ubah Kategori"
-                                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md"
-                                  >
-                                    <Edit3 className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteCategory(cat)}
-                                    title="Hapus Kategori"
-                                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                </div>
+                <KategoriAktivitasSection
+                  categories={categories}
+                  onOpenCategoryModal={openCategoryModal}
+                  onDeleteCategory={handleDeleteCategory}
+                />
               )}
 
               {/* D. PENGATURAN POIN */}
               {menu === 'poin' && (
-                <div className="space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Pengaturan Aturan Poin SKPI</h1>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Atur bobot poin berdasarkan kategori, tingkat kegiatan, jenis prestasi, dan ketentuan penilaian.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openRuleModal()}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg self-start sm:self-auto whitespace-nowrap"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Tambah Aturan Poin
-                    </button>
-                  </div>
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
-                      <select
-                        value={ruleCategoryFilter}
-                        onChange={(e) => setRuleCategoryFilter(e.target.value)}
-                        className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      >
-                        <option value="all">Semua Kategori</option>
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        value={ruleLevelFilter}
-                        onChange={(e) => setRuleLevelFilter(e.target.value as 'all' | ActivityLevel)}
-                        className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      >
-                        <option value="all">Semua Tingkat</option>
-                        <option value="universitas">Universitas</option>
-                        <option value="regional">Regional</option>
-                        <option value="nasional">Nasional</option>
-                        <option value="internasional">Internasional</option>
-                      </select>
-                    </div>
-
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                            <th className="py-3 px-4">Kategori</th>
-                            <th className="py-3 px-4">Tingkat</th>
-                            <th className="py-3 px-4">Jenis Prestasi / Peran</th>
-                            <th className="py-3 px-4">Ketentuan Penilaian</th>
-                            <th className="py-3 px-4 text-right">Poin</th>
-                            <th className="py-3 px-4">Status</th>
-                            <th className="py-3 px-4 text-right">Aksi</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                          {filteredRules.map((rule) => (
-                            <tr key={rule.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                              <td className="py-3 px-4 font-medium text-slate-900 dark:text-slate-100">{rule.category_name}</td>
-                              <td className="py-3 px-4 text-slate-700 dark:text-slate-300">{LEVEL_LABELS[rule.level]}</td>
-                              <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">{rule.achievement_type}</td>
-                              <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400 max-w-sm">{rule.criteria_notes || '-'}</td>
-                              <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-blue-800 dark:text-blue-400">
-                                {rule.base_points}
-                              </td>
-                              <td className="py-3 px-4 text-xs font-semibold">
-                                <span className={rule.is_active ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}>
-                                  {rule.is_active ? 'Aktif' : 'Nonaktif'}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openRuleModal(rule)}
-                                    title="Ubah Aturan"
-                                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 rounded-md"
-                                  >
-                                    <Edit3 className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteRule(rule)}
-                                    title="Hapus Aturan"
-                                    className="p-1.5 text-slate-600 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-md"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                </div>
+                <PengaturanPoinSection
+                  categories={categories}
+                  ruleCategoryFilter={ruleCategoryFilter}
+                  onRuleCategoryFilterChange={setRuleCategoryFilter}
+                  ruleLevelFilter={ruleLevelFilter}
+                  onRuleLevelFilterChange={setRuleLevelFilter}
+                  filteredRules={filteredRules}
+                  onOpenRuleModal={openRuleModal}
+                  onDeleteRule={handleDeleteRule}
+                />
               )}
 
               {/* E. LAPORAN SKPI */}
               {menu === 'laporan' && (
-                <div className="space-y-5">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div>
-                      <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Laporan Rekapitulasi SKPI</h1>
-                      <p className="text-sm text-slate-600 dark:text-slate-400">
-                        Filter aktivitas dan total poin mahasiswa berdasarkan fakultas, prodi, angkatan, atau status.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          exportAdminReportPdf(
-                            reportActivities,
-                            `Fakultas: ${repFaculty}, Prodi: ${repProdi}, Angkatan: ${repCohort}, Status: ${repStatus}`,
-                            institutionName
-                          )
-                        }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap"
-                      >
-                        <Download className="w-4 h-4 text-red-600 dark:text-red-400" />
-                        Unduh PDF
-                      </button>
-                      <button
-                        type="button"
-                        disabled={exportingExcel}
-                        onClick={handleExportExcel}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg whitespace-nowrap"
-                      >
-                        {exportingExcel ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
-                        Unduh Excel (.xlsx)
-                      </button>
-                    </div>
-                  </div>
-
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                    <select
-                      value={repFaculty}
-                      onChange={(e) => setRepFaculty(e.target.value)}
-                      className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">Semua Fakultas</option>
-                      {facultyOptions.map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={repProdi}
-                      onChange={(e) => setRepProdi(e.target.value)}
-                      className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">Semua Program Studi</option>
-                      {prodiOptions.map((p) => (
-                        <option key={p} value={p}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={repCohort}
-                      onChange={(e) => setRepCohort(e.target.value)}
-                      className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">Semua Angkatan</option>
-                      {cohortOptions.map((c) => (
-                        <option key={c} value={String(c)}>
-                          Angkatan {c}
-                        </option>
-                      ))}
-                    </select>
-
-                    <select
-                      value={repStatus}
-                      onChange={(e) => setRepStatus(e.target.value as 'all' | ActivityStatus)}
-                      className="px-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="all">Semua Status</option>
-                      <option value="approved">Disetujui</option>
-                      <option value="pending">Menunggu Verifikasi</option>
-                      <option value="revision_required">Perlu Perbaikan</option>
-                      <option value="rejected">Ditolak</option>
-                    </select>
-
-                    <div className="relative">
-                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="search"
-                        value={repSearch}
-                        onChange={(e) => setRepSearch(e.target.value)}
-                        placeholder="Cari mahasiswa/kegiatan..."
-                        className="w-full pl-9 pr-3 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      />
-                    </div>
-                  </section>
-
-                  {/* Rekap Poin per Mahasiswa (Filtered) */}
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Rekap Total Poin Mahasiswa ({reportStudents.length})</h2>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                            <th className="py-2.5 px-4">NIM</th>
-                            <th className="py-2.5 px-4">Nama Mahasiswa</th>
-                            <th className="py-2.5 px-4">Fakultas / Prodi</th>
-                            <th className="py-2.5 px-4">Angkatan</th>
-                            <th className="py-2.5 px-4 text-right">Disetujui</th>
-                            <th className="py-2.5 px-4 text-right">Total Poin SKPI</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                          {reportStudents.length === 0 ? (
-                            <tr>
-                              <td colSpan={6} className="py-6 px-4 text-center text-slate-500 dark:text-slate-400">
-                                Tidak ada data mahasiswa sesuai filter.
-                              </td>
-                            </tr>
-                          ) : (
-                            reportStudents.map((s) => (
-                              <tr key={s.id}>
-                                <td className="py-2.5 px-4 font-mono tabular-nums text-slate-800 dark:text-slate-200">{s.nim}</td>
-                                <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-slate-100">{s.full_name}</td>
-                                <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
-                                  {s.faculty} · {s.study_program}
-                                </td>
-                                <td className="py-2.5 px-4 tabular-nums text-slate-700 dark:text-slate-300">{s.cohort_year}</td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                                  {s.stats?.approved ?? 0}
-                                </td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-blue-800 dark:text-blue-400">
-                                  {s.total_points}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-
-                  {/* Detail Aktivitas Terfilter */}
-                  <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-                    <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
-                      <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Daftar Aktivitas Sesuai Filter ({reportActivities.length})</h2>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                            <th className="py-2.5 px-4">NIM / Mahasiswa</th>
-                            <th className="py-2.5 px-4">Kategori</th>
-                            <th className="py-2.5 px-4">Kegiatan</th>
-                            <th className="py-2.5 px-4">Tingkat</th>
-                            <th className="py-2.5 px-4">Status</th>
-                            <th className="py-2.5 px-4 text-right">Poin</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                          {reportActivities.length === 0 ? (
-                            <tr>
-                              <td colSpan={6} className="py-6 px-4 text-center text-slate-500 dark:text-slate-400">
-                                Tidak ada aktivitas sesuai filter.
-                              </td>
-                            </tr>
-                          ) : (
-                            reportActivities.map((a) => (
-                              <tr key={a.id}>
-                                <td className="py-2.5 px-4">
-                                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400 block">{a.student_nim}</span>
-                                  <span className="font-medium text-slate-900 dark:text-slate-100">{a.student_name}</span>
-                                </td>
-                                <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{a.category_name}</td>
-                                <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-slate-200">{a.title}</td>
-                                <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{LEVEL_LABELS[a.level]}</td>
-                                <td className="py-2.5 px-4">
-                                  <StatusLabel status={a.status} />
-                                </td>
-                                <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-                                  {a.awarded_points}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                </div>
+                <LaporanSkpiSection
+                  facultyOptions={facultyOptions}
+                  prodiOptions={prodiOptions}
+                  cohortOptions={cohortOptions}
+                  repFaculty={repFaculty}
+                  onRepFacultyChange={setRepFaculty}
+                  repProdi={repProdi}
+                  onRepProdiChange={setRepProdi}
+                  repCohort={repCohort}
+                  onRepCohortChange={setRepCohort}
+                  repStatus={repStatus}
+                  onRepStatusChange={setRepStatus}
+                  repSearch={repSearch}
+                  onRepSearchChange={setRepSearch}
+                  reportStudents={reportStudents}
+                  reportActivities={reportActivities}
+                  exportingExcel={exportingExcel}
+                  onExportPdf={() =>
+                    exportAdminReportPdf(
+                      reportActivities,
+                      `Fakultas: ${repFaculty}, Prodi: ${repProdi}, Angkatan: ${repCohort}, Status: ${repStatus}`,
+                      institutionName
+                    )
+                  }
+                  onExportExcel={handleExportExcel}
+                />
               )}
 
               {/* PENGATURAN SISTEM */}
               {menu === 'pengaturan' && (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6">
-                    <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">Pengaturan Sistem SKPI</h1>
-                    <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-                      Konfigurasi parameter institusi dan target minimal poin SKPI mahasiswa.
-                    </p>
-
-                    <form onSubmit={handleSaveSettings} className="mt-6 space-y-4">
-                      {settings
-                        .filter((s) => !['favicon_url', 'favicon_storage_path', 'favicon_mime_type'].includes(s.key))
-                        .map((s) => (
-                          <div key={s.key}>
-                            <label className="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1">
-                              {s.description || s.key}
-                            </label>
-                            <input
-                              type={s.key === 'min_points_target' ? 'number' : 'text'}
-                              value={settingsDraft[s.key] ?? ''}
-                              onChange={(e) => setSettingsDraft((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                              className="w-full px-3.5 py-2.5 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                            />
-                          </div>
-                        ))}
-                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-                        <button
-                          type="submit"
-                          disabled={savingSettings}
-                          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg"
-                        >
-                          {savingSettings && <Loader2 className="w-4 h-4 animate-spin" />}
-                          Simpan Pengaturan
-                        </button>
-                      </div>
-                    </form>
-
-                    <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">Profil & Keamanan Akun Admin</h2>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                          Lihat profil admin, ubah nama tampilan, unit kerja, email, atau password akun.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setMenu('profil')}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg whitespace-nowrap self-start sm:self-auto"
-                      >
-                        <User className="w-3.5 h-3.5" />
-                        <span>Lihat Profil Saya</span>
-                      </button>
-                    </div>
-                  </section>
-
-                  {/* PENGATURAN FAVICON & ICON APLIKASI */}
-                  <section className="lg:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
-                    <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-                      <div>
-                        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Favicon & Ikon Aplikasi</h2>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                          Gunakan ikon kustom bawaan SKPI UMM atau perbarui favicon melalui URL maupun unggahan dari perangkat.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleResetFavicon}
-                        disabled={savingFavicon}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0"
-                        title="Kembalikan ke ikon kustom bawaan SKPI UMM"
-                      >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Reset Bawaan</span>
-                      </button>
-                    </div>
-
-                    {/* Preview Favicon Langsung */}
-                    {(() => {
-                      const activePreview = faviconFilePreview || faviconUrlDraft.trim() || faviconUrl || '/favicon.svg';
-                      return (
-                        <div className="space-y-3">
-                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                            Preview Ikon {faviconFilePreview ? '(File Siap Diunggah)' : '(Aktif / Pratinjau URL)'}
-                          </p>
-
-                          {/* Simulasi Tab Browser */}
-                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-2.5">
-                            <div className="inline-flex items-center gap-2 max-w-xs px-3 py-1.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-                              {!faviconPreviewFailed ? (
-                                <img
-                                  src={activePreview}
-                                  alt="Preview tab favicon"
-                                  onError={() => setFaviconPreviewFailed(true)}
-                                  className="w-4 h-4 object-contain shrink-0"
-                                />
-                              ) : (
-                                <ImageIcon className="w-4 h-4 text-slate-400 shrink-0" />
-                              )}
-                              <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                                SKPI UMM — {institutionName}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* Preview Latar Terang & Gelap */}
-                          <div className="grid grid-cols-2 gap-3">
-                            <div className="rounded-lg border border-slate-200 bg-white p-3.5 flex items-center gap-3">
-                              <div className="w-12 h-12 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0 overflow-hidden">
-                                {!faviconPreviewFailed ? (
-                                  <img
-                                    src={activePreview}
-                                    alt="Preview ikon mode siang"
-                                    onError={() => setFaviconPreviewFailed(true)}
-                                    className="w-9 h-9 object-contain"
-                                  />
-                                ) : (
-                                  <ImageIcon className="w-5 h-5 text-slate-400" />
-                                )}
-                              </div>
-                              <div>
-                                <p className="text-xs font-semibold text-slate-900">Latar Terang</p>
-                                <p className="text-[11px] text-slate-500">Pratinjau 36×36 px</p>
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-slate-800 bg-slate-950 p-3.5 flex items-center gap-3">
-                              <div className="w-12 h-12 rounded-lg border border-slate-800 bg-slate-900 flex items-center justify-center shrink-0 overflow-hidden">
-                                {!faviconPreviewFailed ? (
-                                  <img
-                                    src={activePreview}
-                                    alt="Preview ikon mode malam"
-                                    onError={() => setFaviconPreviewFailed(true)}
-                                    className="w-9 h-9 object-contain"
-                                  />
-                                ) : (
-                                  <ImageIcon className="w-5 h-5 text-slate-500" />
-                                )}
-                              </div>
-                              <div>
-                                <p className="text-xs font-semibold text-slate-100">Latar Gelap</p>
-                                <p className="text-[11px] text-slate-400">Pratinjau 36×36 px</p>
-                              </div>
-                            </div>
-                          </div>
-
-                          {faviconPreviewFailed && (
-                            <p className="text-xs text-amber-700 dark:text-amber-400">
-                              Gambar preview gagal dimuat dari URL tersebut. Pastikan URL dapat diakses publik atau unggah file langsung.
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
-
-                    {/* Form 1: Favicon via URL */}
-                    <form onSubmit={handleSaveFaviconUrl} className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                      <label className="flex items-center gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">
-                        <Link2 className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-                        <span>Pasang Favicon via URL</span>
-                      </label>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="text"
-                          value={faviconUrlDraft}
-                          onChange={(e) => {
-                            setFaviconUrlDraft(e.target.value);
-                            setFaviconFile(null);
-                            setFaviconPreviewFailed(false);
-                          }}
-                          placeholder="https://contoh.ac.id/favicon.png atau /favicon.svg"
-                          className="flex-1 px-3.5 py-2 text-sm bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                        <button
-                          type="submit"
-                          disabled={savingFavicon}
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg whitespace-nowrap"
-                        >
-                          {savingFavicon && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                          <span>Simpan URL</span>
-                        </button>
-                      </div>
-                    </form>
-
-                    {/* Form 2: Upload Favicon dari Media / Perangkat */}
-                    <form onSubmit={handleUploadFaviconFile} className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                      <label className="flex items-center gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">
-                        <Upload className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-                        <span>Upload Favicon dari Media Perangkat</span>
-                      </label>
-                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                        <input
-                          type="file"
-                          accept=".png,.jpg,.jpeg,.webp,.ico,.svg,image/png,image/jpeg,image/webp,image/x-icon,image/vnd.microsoft.icon,image/svg+xml"
-                          onChange={(e) => setFaviconFile(e.target.files?.[0] ?? null)}
-                          className="flex-1 text-xs text-slate-700 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 dark:file:bg-blue-950/70 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-900/70"
-                        />
-                        <button
-                          type="submit"
-                          disabled={savingFavicon || !faviconFile}
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50 rounded-lg whitespace-nowrap"
-                        >
-                          {savingFavicon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                          <span>Unggah Favicon</span>
-                        </button>
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Mendukung format PNG, JPG, WEBP, ICO, atau SVG aman (maks. 1 MB).
-                      </p>
-                    </form>
-                  </section>
-                </div>
+                <PengaturanSistemSection
+                  institutionName={institutionName}
+                  settings={settings}
+                  settingsDraft={settingsDraft}
+                  onSettingsDraftChange={(key, value) => setSettingsDraft((prev) => ({ ...prev, [key]: value }))}
+                  savingSettings={savingSettings}
+                  onSaveSettings={handleSaveSettings}
+                  onGoToProfile={() => navigateMenu('profil')}
+                  faviconUrl={faviconUrl}
+                  faviconUrlDraft={faviconUrlDraft}
+                  onFaviconUrlDraftChange={setFaviconUrlDraft}
+                  faviconFile={faviconFile}
+                  onFaviconFileChange={setFaviconFile}
+                  faviconFilePreview={faviconFilePreview}
+                  faviconPreviewFailed={faviconPreviewFailed}
+                  onFaviconPreviewFailedChange={setFaviconPreviewFailed}
+                  savingFavicon={savingFavicon}
+                  onSaveFaviconUrl={handleSaveFaviconUrl}
+                  onUploadFaviconFile={handleUploadFaviconFile}
+                  onResetFavicon={handleResetFavicon}
+                />
               )}
 
               {/* PROFIL SAYA */}
               {menu === 'profil' && (
-                <ProfileSettingsPanel user={user} onProfileUpdated={onProfileUpdated} onNotify={onNotify} />
+                <AdminProfilSection user={user} onProfileUpdated={onProfileUpdated} onNotify={onNotify} />
               )}
             </>
           )}

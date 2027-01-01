@@ -1,0 +1,1 @@
+export { PengaturanPoinSection } from './PengaturanPoinSection';

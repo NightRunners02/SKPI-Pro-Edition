@@ -1,0 +1,1 @@
+export { DataMahasiswaSection } from './DataMahasiswaSection';
