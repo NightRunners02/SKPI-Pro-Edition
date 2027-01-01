@@ -1,13 +1,9 @@
-// api/index.ts
-import "dotenv/config";
+// server/app.ts
 import express from "express";
 import multer from "multer";
+
+// server/crypto.ts
 import crypto from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import crypto2 from "node:crypto";
-import fs from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 var EPHEMERAL_SESSION_SECRET = crypto.randomBytes(32).toString("hex");
 function getSessionSecret() {
   const explicit = process.env.SESSION_SECRET?.trim();
@@ -107,6 +103,13 @@ function recordAuthFailure(key) {
 function clearAuthFailures(key) {
   loginAttempts.delete(key);
 }
+
+// server/db.ts
+import { createClient } from "@supabase/supabase-js";
+import crypto2 from "node:crypto";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 var UPLOAD_ROOT = path.resolve(process.cwd(), "uploads", "skpi-documents");
 var SQLITE_PATH = path.resolve(process.cwd(), "skpi_umm.db");
 function ensureUploadRoot() {
@@ -940,7 +943,7 @@ var SkpiRepository = class {
   }
   async getStudentByProfileId(profileId) {
     if (this.supabase) {
-      const { data } = await this.supabase.from("students").select("id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active)").eq("profile_id", profileId).maybeSingle();
+      const { data } = await this.supabase.from("students").select("id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active, avatar_url)").eq("profile_id", profileId).maybeSingle();
       if (!data) return null;
       const statsMap2 = await this.getStudentStatsMap([data.id]);
       const prof = data.profiles;
@@ -956,6 +959,7 @@ var SkpiRepository = class {
         recovery_requested_at: data.recovery_requested_at,
         recovery_note: data.recovery_note,
         email: prof?.email ?? null,
+        avatar_url: prof?.avatar_url ?? null,
         is_active: prof?.is_active ?? true,
         stats: statsMap2.get(data.id) ?? { total: 0, approved: 0, pending: 0, rejected_or_revision: 0 }
       };
@@ -963,7 +967,7 @@ var SkpiRepository = class {
     const db = this.sqlite;
     const row = db.prepare(`
         SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-               s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+               s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
         FROM students s
         JOIN profiles p ON p.id = s.profile_id
         WHERE s.profile_id = ?
@@ -979,7 +983,7 @@ var SkpiRepository = class {
   async listStudents(search) {
     const statsMap = await this.getStudentStatsMap();
     if (this.supabase) {
-      let query = this.supabase.from("students").select("id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active)").order("nim", { ascending: true });
+      let query = this.supabase.from("students").select("id, profile_id, nim, full_name, faculty, study_program, cohort_year, total_points, recovery_requested_at, recovery_note, profiles(email, is_active, avatar_url)").order("nim", { ascending: true });
       if (search?.trim()) {
         const s = search.trim().replace(/[,()]/g, "");
         if (s) {
@@ -1002,6 +1006,7 @@ var SkpiRepository = class {
           recovery_requested_at: row.recovery_requested_at,
           recovery_note: row.recovery_note,
           email: prof?.email ?? null,
+          avatar_url: prof?.avatar_url ?? null,
           is_active: prof?.is_active ?? true,
           stats: statsMap.get(row.id) ?? { total: 0, approved: 0, pending: 0, rejected_or_revision: 0 }
         };
@@ -1010,14 +1015,14 @@ var SkpiRepository = class {
     const db = this.sqlite;
     const rows = search?.trim() ? db.prepare(`
             SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
             FROM students s
             JOIN profiles p ON p.id = s.profile_id
             WHERE s.nim LIKE ? OR s.full_name LIKE ? OR s.study_program LIKE ? OR s.faculty LIKE ?
             ORDER BY s.nim ASC
           `).all(`%${search.trim()}%`, `%${search.trim()}%`, `%${search.trim()}%`, `%${search.trim()}%`) : db.prepare(`
             SELECT s.id, s.profile_id, s.nim, s.full_name, s.faculty, s.study_program, s.cohort_year,
-                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active
+                   s.total_points, s.recovery_requested_at, s.recovery_note, p.email, p.is_active, p.avatar_url
             FROM students s
             JOIN profiles p ON p.id = s.profile_id
             ORDER BY s.nim ASC
@@ -1918,6 +1923,8 @@ var SkpiRepository = class {
   }
 };
 var skpiRepo = new SkpiRepository();
+
+// server/app.ts
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
 var AVATAR_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
 var FAVICON_MIME_TYPES = /* @__PURE__ */ new Set([
@@ -2824,24 +2831,64 @@ data: ${JSON.stringify({ user })}
       res.status(400).json({ error: err instanceof Error ? err.message : "Gagal mereset favicon bawaan." });
     }
   });
+  app.use("/api", (req, res) => {
+    res.status(404).json({ error: `Endpoint API tidak ditemukan: ${req.method} ${req.originalUrl}` });
+  });
   app.use("/api", (err, _req, res, _next) => {
     res.status(400).json({ error: err.message || "Permintaan tidak valid." });
   });
   return app;
 }
+
+// server/vercel-entry.ts
 var cachedApp = null;
+function normalizeVercelApiUrl(req) {
+  const rawUrl = req.url || "/";
+  const parsed = new URL(rawUrl, "http://localhost");
+  const forwardedParts = parsed.searchParams.getAll("__skpi_path").map((part) => part.replace(/^\/+/, "").trim()).filter(Boolean);
+  if (parsed.searchParams.has("__skpi_path")) {
+    parsed.searchParams.delete("__skpi_path");
+    const cleanPath = forwardedParts.join("/");
+    const qs = parsed.searchParams.toString();
+    req.url = cleanPath ? `/api/${cleanPath}${qs ? `?${qs}` : ""}` : `/api${qs ? `?${qs}` : ""}`;
+    return;
+  }
+  const currentPathname = parsed.pathname.replace(/\/+$/, "");
+  if (currentPathname === "" || currentPathname === "/" || currentPathname === "/api" || currentPathname === "/api/index" || currentPathname === "/api/index.ts") {
+    const routeMatchesHeader = typeof req.headers["x-now-route-matches"] === "string" ? req.headers["x-now-route-matches"] : "";
+    if (routeMatchesHeader) {
+      const matchParams = new URLSearchParams(routeMatchesHeader);
+      const matchedPath = matchParams.get("1") || matchParams.get("path") || "";
+      const cleanMatched = matchedPath.replace(/^\/+/, "").trim();
+      if (cleanMatched && cleanMatched !== "index" && cleanMatched !== "index.ts") {
+        const qs = parsed.searchParams.toString();
+        req.url = `/api/${cleanMatched}${qs ? `?${qs}` : ""}`;
+        return;
+      }
+    }
+    const originalHeader = typeof req.headers["x-vercel-original-url"] === "string" && req.headers["x-vercel-original-url"] || typeof req.headers["x-invoke-path"] === "string" && req.headers["x-invoke-path"] || typeof req.headers["x-forwarded-uri"] === "string" && req.headers["x-forwarded-uri"] || "";
+    if (originalHeader.startsWith("/api/") && originalHeader !== "/api/index" && originalHeader !== "/api/index.ts") {
+      const qs = parsed.searchParams.toString();
+      req.url = originalHeader.includes("?") || !qs ? originalHeader : `${originalHeader}?${qs}`;
+      return;
+    }
+  }
+  if (!rawUrl.startsWith("/api")) {
+    req.url = rawUrl.startsWith("/") ? `/api${rawUrl}` : `/api/${rawUrl}`;
+  }
+}
 function handler(req, res) {
   try {
     if (!cachedApp) {
       cachedApp = createApiApp();
     }
-    if (req.url && !req.url.startsWith("/api")) {
-      req.url = req.url.startsWith("/") ? `/api${req.url}` : `/api/${req.url}`;
-    }
+    normalizeVercelApiUrl(req);
     return cachedApp(req, res);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Gagal memuat layanan API SKPI.";
-    res.status(500).json({ error: message });
+    res.statusCode = 500;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ error: message }));
   }
 }
 export {

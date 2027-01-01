@@ -1030,6 +1030,10 @@ export function createApiApp(): express.Express {
     }
   });
 
+  app.use('/api', (req, res) => {
+    res.status(404).json({ error: `Endpoint API tidak ditemukan: ${req.method} ${req.originalUrl}` });
+  });
+
   // Multer & global API error handler
   app.use('/api', (err: Error, _req: Request, res: Response, _next: NextFunction) => {
     res.status(400).json({ error: err.message || 'Permintaan tidak valid.' });
