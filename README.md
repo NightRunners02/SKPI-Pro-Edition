@@ -1,6 +1,6 @@
 <div align="center">
   <img src="./public/favicon.svg" alt="Logo SKPI UMM" width="72" height="72" />
-  <h1>SKPI UMM — Sistem Informasi Surat Keterangan Pendamping Ijazah</h1>
+  <h1>SKPI UMM - Sistem Informasi Surat Keterangan Pendamping Ijazah</h1>
   <p>
     Portal akademik mandiri untuk pengelolaan aktivitas, prestasi, sertifikat kompetensi, verifikasi dokumen, dan penyusunan rekap poin SKPI mahasiswa <strong>Universitas Muhammadiyah Malang</strong>.
   </p>
